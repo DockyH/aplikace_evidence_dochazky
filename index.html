@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Evidence Docházky</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Ikony -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Konfigurace barev -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    screens: {
+                        'xs': '375px',
+                    },
+                    colors: {
+                        // Hlavní barvy: Černá a Magenta
+                        black: '#000000',
+                        action: '#FF00FF', // Magenta
+                        actionHover: '#CC00CC', // Tmavší magenta pro hover
+                        
+                        white: '#ffffff',
+                        gray: {
+                            900: '#121212', // Tmavé karty
+                            800: '#1E1E1E', // Světlejší karty
+                            700: '#2D2D2D', // Okraje/Inputy
+                            400: '#A1A1AA', // Text
+                        }
+                    },
+                    boxShadow: {
+                        'glow': '0 0 15px rgba(255, 0, 255, 0.4)', // Magenta záře
+                        'glow-strong': '0 0 25px rgba(255, 0, 255, 0.6)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Optimalizace pro mobily */
+        body { 
+            font-family: system-ui, -apple-system, sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        input, select, textarea {
+            font-size: 16px !important; 
+        }
+
+        /* Obarvení kalendáře do Magenty */
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(19%) sepia(93%) saturate(3078%) hue-rotate(293deg) brightness(105%) contrast(106%); /* #FF00FF filter */
+            cursor: pointer;
+            padding: 10px;
+            margin-right: -5px;
+        }
+        
+        /* Checkbox styling */
+        input[type="checkbox"] {
+            accent-color: #FF00FF;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        /* Glassmorphism panel pro černý design */
+        .glass-panel {
+            background-color: rgba(18, 18, 18, 0.9); /* Téměř černá s průhledností */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 0, 255, 0.3); /* Magenta okraj */
+        }
+
+        button {
+            touch-action: manipulation;
+        }
+        
+        /* Vlastní focus ring */
+        input:focus {
+            box-shadow: 0 0 0 1px #FF00FF;
+            border-color: #FF00FF;
+        }
+    </style>
+</head>
+<body class="bg-black text-white p-3 md:p-8 min-h-screen">
+
+    <div class="max-w-7xl mx-auto space-y-6 pb-24 md:pb-0">
+        
+        <!-- Hlavička + Statistiky -->
+        <header class="glass-panel rounded-2xl shadow-glow overflow-hidden relative">
+            
+            <!-- Tlačítko nastavení API -->
+            <button onclick="window.app.manageApiKey()" class="absolute top-4 right-4 text-action/70 hover:text-action transition-colors z-10 p-2 bg-gray-800/50 rounded-full" title="Nastavení API klíče">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </button>
+
+            <div class="p-4 md:p-6 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center justify-between w-full md:w-auto">
+                    <div class="flex items-center gap-3">
+                        <!-- Ikona hodin -->
+                        <div class="bg-action p-2 rounded-lg text-black shadow-glow-strong">
+                            <i data-lucide="clock" class="w-6 h-6"></i>
+                        </div>
+                        <h1 class="text-xl font-bold text-white tracking-wide">Evidence <span class="text-action">Docházky</span></h1>
+                    </div>
+                    
+                    <!-- Ovládání měsíce -->
+                    <div class="flex items-center bg-gray-900 border border-gray-700 rounded-lg p-1 ml-auto md:ml-4">
+                        <button onclick="window.app.changeMonth(-1)" class="p-3 hover:bg-gray-800 rounded-md text-action active:scale-90 transition-transform">
+                            <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                        </button>
+                        <span id="currentMonthLabel" class="font-bold text-white text-base min-w-[120px] text-center">Leden 2026</span>
+                        <button onclick="window.app.changeMonth(1)" class="p-3 hover:bg-gray-800 rounded-md text-action active:scale-90 transition-transform">
+                            <i data-lucide="chevron-right" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tlačítko Rychlé Analýzy -->
+                <div class="w-full md:w-auto pr-8 md:pr-0">
+                    <button onclick="window.app.handleLocalAnalysis()" id="btnAnalysis" class="w-full md:w-auto flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-action border border-action/40 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm shadow-[0_0_10px_rgba(255,0,255,0.2)] hover:shadow-glow hover:text-white hover:border-action">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-action"></i> Rychlá Analýza
+                    </button>
+                </div>
+            </div>
+
+            <!-- Výsledek Analýzy -->
+            <div id="aiAnalysisBox" class="hidden mx-4 md:mx-6 mb-6 p-4 bg-gray-900/90 border border-action/50 rounded-xl animate-in fade-in shadow-glow">
+                <div class="flex items-start gap-3">
+                    <div class="bg-gray-800 p-2 rounded-full text-action mt-1 border border-action/20"><i data-lucide="clipboard-list" class="w-4 h-4"></i></div>
+                    <div class="flex-1">
+                        <h3 class="font-bold text-action text-sm uppercase mb-2 tracking-wider">Shrnutí měsíce</h3>
+                        <p id="aiAnalysisText" class="text-gray-200 leading-relaxed text-sm"></p>
+                    </div>
+                    <button onclick="document.getElementById('aiAnalysisBox').classList.add('hidden')" class="ml-auto text-action hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+
+            <!-- Statistiky Container -->
+            <!-- UPRAVENO: Grid nyní podporuje až 7 sloupců pro novou kartu -->
+            <div class="bg-black/40 border-t border-gray-800 p-3 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2" id="statsContainer">
+                <!-- Zde se vykreslí karty -->
+            </div>
+        </header>
+
+        <!-- Hlavní grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Formulář (Levý sloupec) -->
+            <div class="lg:col-span-1 space-y-4">
+                
+                <form id="attendanceForm" onsubmit="window.app.handleSubmit(event)" class="glass-panel p-4 rounded-2xl shadow-glow lg:sticky lg:top-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold flex items-center gap-2 text-white" id="formTitle">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-action"></i> Nový záznam
+                        </h2>
+                        <button type="button" id="btnCancelEdit" onclick="window.app.resetForm()" class="hidden text-action bg-gray-800 p-2 rounded-full hover:bg-gray-700" title="Zrušit">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-5">
+                        <!-- Typ záznamu -->
+                        <div class="grid grid-cols-3 gap-2 bg-gray-900 p-1 rounded-xl border border-gray-700">
+                            <!-- UPRAVENO: text-white pro aktivní stav -->
+                            <button type="button" onclick="window.app.setFormType('work')" class="type-btn py-3 text-sm font-medium rounded-lg flex flex-col items-center gap-1 transition-all touch-manipulation" id="btnType-work">
+                                <i data-lucide="briefcase" class="w-5 h-5"></i> Práce
+                            </button>
+                            <button type="button" onclick="window.app.setFormType('doctor')" class="type-btn py-3 text-sm font-medium rounded-lg flex flex-col items-center gap-1 transition-all touch-manipulation" id="btnType-doctor">
+                                <i data-lucide="stethoscope" class="w-5 h-5"></i> Lékař
+                            </button>
+                            <button type="button" onclick="window.app.setFormType('vacation')" class="type-btn py-3 text-sm font-medium rounded-lg flex flex-col items-center gap-1 transition-all touch-manipulation" id="btnType-vacation">
+                                <i data-lucide="palmtree" class="w-5 h-5"></i> Dovolená
+                            </button>
+                        </div>
+
+                        <!-- Datum -->
+                        <div class="bg-gray-900 p-3 rounded-xl border border-gray-700">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-xs font-semibold text-action uppercase tracking-wider" id="labelDate">Datum</label>
+                                <div id="multiDayToggleContainer" class="flex items-center gap-2 px-2 py-1 bg-black rounded-md border border-gray-700">
+                                    <input type="checkbox" id="inpMultiDay" onchange="window.app.toggleMultiDay()" class="w-5 h-5 accent-action rounded bg-gray-800 border-action">
+                                    <label for="inpMultiDay" class="text-xs text-gray-300 font-medium">Více dní</label>
+                                </div>
+                            </div>
+                            <input type="date" id="inpDate" required class="w-full bg-transparent text-white text-lg font-medium outline-none p-1 min-h-[44px]">
+                            
+                            <!-- Sekce Datum DO -->
+                            <div id="sectionMultiDay" class="hidden mt-3 pt-3 border-t border-gray-700 animate-in fade-in">
+                                <label class="block text-xs font-semibold text-action uppercase tracking-wider mb-1">Datum do (včetně)</label>
+                                <input type="date" id="inpDateEnd" class="w-full bg-transparent text-white text-lg font-medium outline-none p-1 min-h-[44px]">
+                                <label class="flex items-center gap-3 mt-3 pt-1 p-2 bg-black/50 rounded-lg">
+                                    <input type="checkbox" id="inpSkipWeekends" checked class="w-5 h-5 accent-action bg-gray-800 border-action">
+                                    <span class="text-sm text-gray-300 font-medium">Vynechat víkendy</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Sekce Práce -->
+                        <div id="sectionWork" class="space-y-3">
+                            <label class="flex items-center gap-3 mb-4 p-3 bg-gray-900 rounded-xl border border-gray-700 cursor-pointer active:bg-gray-800 transition-colors touch-manipulation hover:border-action/30">
+                                <input type="checkbox" id="inpSplit" onchange="window.app.toggleSplitShift()" class="w-5 h-5 accent-action rounded bg-black border-gray-600">
+                                <span class="text-base font-medium text-gray-200 flex items-center gap-2 select-none">
+                                    <i data-lucide="split" class="w-5 h-5 text-action"></i> Rozdělit směnu
+                                </span>
+                            </label>
+
+                            <div class="space-y-4 fade-in">
+                                <p class="text-xs font-semibold text-action uppercase tracking-wider pl-1" id="labelShift1">Pracovní doba</p>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="bg-gray-900 rounded-xl border border-gray-700 p-1 focus-within:border-action transition-colors">
+                                        <span class="text-[10px] text-gray-500 block text-center mt-1">PŘÍCHOD</span>
+                                        <input type="time" id="inpArrival" value="08:00" class="w-full bg-transparent py-2 text-white text-center outline-none text-lg font-medium min-h-[44px]">
+                                    </div>
+                                    <div class="bg-gray-900 rounded-xl border border-gray-700 p-1 focus-within:border-action transition-colors">
+                                        <span class="text-[10px] text-gray-500 block text-center mt-1">ODCHOD</span>
+                                        <input type="time" id="inpDeparture" value="16:30" class="w-full bg-transparent py-2 text-white text-center outline-none text-lg font-medium min-h-[44px]">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="sectionSplit" class="hidden space-y-4 pt-4 border-t border-gray-700 fade-in mt-4">
+                                <p class="text-xs font-semibold text-action uppercase tracking-wider pl-1">2. Část dne</p>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="bg-gray-900 rounded-xl border border-gray-700 p-1 focus-within:border-action transition-colors">
+                                        <input type="time" id="inpArrival2" value="13:00" class="w-full bg-transparent py-2 text-white text-center outline-none text-lg font-medium min-h-[44px]">
+                                    </div>
+                                    <div class="bg-gray-900 rounded-xl border border-gray-700 p-1 focus-within:border-action transition-colors">
+                                        <input type="time" id="inpDeparture2" value="17:00" class="w-full bg-transparent py-2 text-white text-center outline-none text-lg font-medium min-h-[44px]">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 bg-gray-900 p-3 rounded-xl border border-gray-700">
+                                <label class="block text-xs font-semibold text-action uppercase tracking-wider mb-1">Oběd (min)</label>
+                                <input type="number" id="inpBreak" value="30" min="0" class="w-full bg-transparent text-white text-lg font-medium outline-none p-1 min-h-[44px]">
+                            </div>
+                        </div>
+
+                        <!-- Sekce Ostatní -->
+                        <div id="sectionOther" class="hidden fade-in bg-gray-900 p-3 rounded-xl border border-gray-700">
+                            <label class="block text-xs font-semibold text-action uppercase tracking-wider mb-1" id="labelCustomDuration">Hodiny</label>
+                            <input type="number" id="inpCustomDuration" step="0.5" value="8" class="w-full bg-transparent text-white text-lg font-medium outline-none p-1 min-h-[44px]">
+                        </div>
+
+                        <div class="pt-2 pb-2">
+                            <!-- Hlavní tlačítko MAGENTA -->
+                            <button type="submit" id="btnSubmit" class="w-full bg-action hover:bg-actionHover active:scale-95 text-black font-bold py-4 rounded-xl shadow-glow flex items-center justify-center gap-2 transform transition-all text-lg touch-manipulation border border-action/50">
+                                <i data-lucide="plus" class="w-6 h-6 text-black"></i> Uložit
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-3 bg-black/60 rounded-xl border border-action/30 text-center shadow-inner">
+                        <p class="text-xs text-action/70 uppercase font-semibold tracking-wider mb-1">Započítaný čas (na 1 den)</p>
+                        <p class="text-xl font-bold text-action drop-shadow-md" id="previewHours">0h 0m</p>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Historie (Pravý sloupec) -->
+            <div class="lg:col-span-2">
+                <div class="glass-panel rounded-xl md:rounded-2xl shadow-glow overflow-hidden min-h-[300px]">
+                    <div class="p-4 md:p-6 border-b border-action/30 flex justify-between items-center bg-gray-900/40 gap-3">
+                        <h2 class="text-base font-bold text-white">Historie</h2>
+                        
+                        <div class="flex items-center gap-3">
+                            <!-- Hromadné smazání (zobrazí se při výběru) -->
+                            <button id="btnBulkDelete" onclick="window.app.askBulkDelete()" class="hidden text-xs bg-red-900/80 text-white px-3 py-1.5 rounded-lg border border-red-500 hover:bg-red-800 transition-all flex items-center gap-2">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i> Smazat (<span id="bulkCount">0</span>)
+                            </button>
+                            <span id="recordsCount" class="text-xs sm:text-sm text-action bg-black/50 px-3 py-1 rounded-full font-medium border border-action/30">0 záznamů</span>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto max-h-[600px]">
+                        <table class="w-full text-left border-collapse min-w-[500px] md:min-w-0"> 
+                            <thead>
+                                <tr class="bg-black/50 text-action/80 text-xs uppercase tracking-wider font-semibold sticky top-0 z-10 shadow-sm">
+                                    <th class="p-3 md:p-4 border-b border-action/30 text-center w-10">
+                                        <input type="checkbox" id="selectAll" onchange="window.app.toggleSelectAll()" class="accent-action bg-gray-800 border-gray-600 rounded">
+                                    </th>
+                                    <th class="p-3 md:p-4 border-b border-action/30">Datum</th>
+                                    <th class="p-3 md:p-4 border-b border-action/30">Typ / Čas</th>
+                                    <th class="p-3 md:p-4 border-b border-action/30 text-center">Oběd</th>
+                                    <th class="p-3 md:p-4 border-b border-action/30 text-right">Celkem</th>
+                                    <th class="p-3 md:p-4 border-b border-action/30 text-center w-24">Akce</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recordsTableBody" class="divide-y divide-action/10 text-sm"></tbody>
+                        </table>
+                        <div id="emptyState" class="hidden p-8 text-center text-action/40">
+                            <i data-lucide="calendar-off" class="w-10 h-10 mb-2 opacity-50 mx-auto"></i>
+                            <p>Žádná data</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modální okno pro API Klíč -->
+    <div id="apiKeyModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-gray-900 w-full max-w-md p-6 rounded-2xl border border-action/30 shadow-2xl animate-in fade-in zoom-in-95">
+            <h3 class="text-xl font-bold text-white mb-3 flex items-center gap-2"><i data-lucide="key" class="w-5 h-5 text-action"></i> API Klíč (Volitelné)</h3>
+            <p class="text-gray-400 text-sm mb-4">Pro plnou funkčnost chytrého zadání vložte klíč. Jinak se použije základní offline režim.</p>
+            <input type="password" id="apiKeyInput" placeholder="Vložte klíč..." class="w-full bg-black border border-action/50 rounded-xl p-3 text-white mb-4 outline-none focus:border-action">
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="document.getElementById('apiKeyModal').classList.add('hidden')" class="py-2 px-4 rounded-xl bg-gray-800 text-action hover:text-white border border-action/30">Zrušit</button>
+                <button type="button" onclick="window.app.saveApiKey()" class="py-2 px-6 rounded-xl bg-action text-black font-bold hover:bg-actionHover shadow-glow">Uložit</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Smazání -->
+    <div id="deleteModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-gray-900 w-full max-w-xs p-6 rounded-2xl border border-action/30 shadow-2xl animate-in fade-in zoom-in-95">
+            <h3 class="text-xl font-bold text-white mb-2 text-center">Smazat?</h3>
+            <p id="deleteMsg" class="text-gray-400 text-sm mb-6 text-center">Tato akce je nevratná.</p>
+            <div class="grid grid-cols-2 gap-4">
+                <button type="button" onclick="window.app.closeDeleteModal()" class="py-3 rounded-xl bg-gray-800 text-action border border-action/30">Ne</button>
+                <button type="button" onclick="window.app.confirmDelete()" class="py-3 rounded-xl bg-action text-black font-bold hover:bg-actionHover">Ano</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal Duplicita -->
+    <div id="duplicateModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-gray-900 w-full max-w-sm p-6 rounded-2xl border border-action/30 shadow-2xl animate-in fade-in zoom-in-95">
+            <h3 class="text-xl font-bold text-white mb-3 text-center flex justify-center gap-2"><i data-lucide="alert-circle" class="w-6 h-6 text-orange-400"></i> Pozor, duplicita!</h3>
+            <p class="text-gray-300 text-sm mb-6 text-center">Záznam pro tento den již existuje. Chcete jej přepsat?</p>
+            <div class="grid grid-cols-2 gap-4">
+                <button type="button" onclick="window.app.closeDuplicateModal()" class="py-3 rounded-xl bg-gray-800 text-white border border-gray-600 hover:bg-gray-700">Zrušit</button>
+                <button type="button" onclick="window.app.confirmOverwrite()" class="py-3 rounded-xl bg-action text-black font-bold hover:bg-actionHover">Přepsat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikace -->
+    <div id="notification" class="fixed top-4 left-4 right-4 p-3 rounded-xl shadow-2xl flex items-center justify-center gap-3 transition-all duration-300 transform translate-y-[-150%] z-50 bg-gray-900 border border-action text-white font-bold text-center">
+        <span id="notifMessage"></span>
+    </div>
+
+    <script>
+        let API_KEY = localStorage.getItem('gemini_api_key') || "";
+
+        window.app = {
+            records: [],
+            viewDate: new Date(),
+            editingId: null,
+            deleteId: null,
+            formType: 'work',
+            smartInputOpen: false,
+            selectedIds: new Set(),
+            pendingData: null, // Pro uložení dat při čekání na potvrzení duplicity
+
+            init() {
+                try {
+                    const saved = localStorage.getItem('attendance_records_v2');
+                    if (saved) this.records = JSON.parse(saved);
+                } catch(e) { console.error(e); }
+
+                document.getElementById('inpDate').valueAsDate = new Date();
+                this.render();
+                document.querySelectorAll('input').forEach(i => i.addEventListener('input', () => this.updatePreview()));
+                this.updatePreview();
+            },
+
+            save() {
+                localStorage.setItem('attendance_records_v2', JSON.stringify(this.records));
+                this.render();
+            },
+
+            render() {
+                this.renderHeader();
+                this.renderStats();
+                this.renderTable();
+                if (window.lucide) lucide.createIcons();
+            },
+
+            setupListeners() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') this.closeDeleteModal();
+                });
+            },
+
+            // --- API Key ---
+            manageApiKey() {
+                document.getElementById('apiKeyInput').value = API_KEY;
+                document.getElementById('apiKeyModal').classList.remove('hidden');
+            },
+            saveApiKey() {
+                API_KEY = document.getElementById('apiKeyInput').value.trim();
+                localStorage.setItem('gemini_api_key', API_KEY);
+                document.getElementById('apiKeyModal').classList.add('hidden');
+                this.notify(API_KEY ? "Klíč uložen" : "Klíč smazán", "success");
+            },
+
+            // --- Local Analysis ---
+            handleLocalAnalysis() {
+                const btn = document.getElementById('btnAnalysis');
+                const origHtml = btn.innerHTML;
+                btn.innerHTML = '...';
+
+                try {
+                    const year = this.viewDate.getFullYear();
+                    const month = this.viewDate.getMonth();
+                    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+                    const recs = this.records.filter(r => r.date.startsWith(prefix));
+
+                    if (recs.length === 0) {
+                        this.notify('Žádná data k analýze', 'error');
+                        btn.innerHTML = origHtml;
+                        return;
+                    }
+
+                    // Výpočet
+                    let workMins = 0, vacMins = 0, docMins = 0;
+                    const daysInMonth = new Date(year, month + 1, 0).getDate();
+                    let workDays = 0;
+                    const hol = ['01-01','05-01','05-08','07-05','07-06','09-28','10-28','11-17','12-24','12-25','12-26'];
+
+                    for(let i=1; i<=daysInMonth; i++) {
+                        const d = new Date(year, month, i);
+                        const s = `${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+                        if(d.getDay()!==0 && d.getDay()!==6 && !hol.includes(s)) workDays++;
+                    }
+                    const fundMins = workDays * 8 * 60;
+
+                    recs.forEach(r => {
+                        if (r.type === 'work') workMins += r.workedMinutes;
+                        else if (r.type === 'vacation') vacMins += r.workedMinutes;
+                        else if (r.type === 'doctor') docMins += r.workedMinutes;
+                    });
+
+                    const totalMins = workMins + vacMins + docMins;
+                    const diff = totalMins - fundMins;
+
+                    const monthName = this.viewDate.toLocaleDateString('cs-CZ', { month: 'long' });
+                    let text = `<b>Přehled za ${monthName}:</b><br><br>`;
+                    text += `Celkem uznáno: <b>${this.formatMinutes(totalMins)}</b> (Fond: ${this.formatMinutes(fundMins)})<br>`;
+                    
+                    if (diff >= 0) {
+                        text += `✅ Máte splněno! Přesčas činí <b>${this.formatMinutes(diff)}</b>.`;
+                    } else {
+                        text += `⚠️ Do fondu chybí <b>${this.formatMinutes(Math.abs(diff))}</b>.`;
+                    }
+
+                    if (vacMins > 0) text += `<br>🏖️ Dovolená: ${this.formatMinutes(vacMins)}`;
+                    if (docMins > 0) text += `<br>🩺 Lékař: ${this.formatMinutes(docMins)}`;
+
+                    document.getElementById('aiAnalysisText').innerHTML = text;
+                    document.getElementById('aiAnalysisBox').classList.remove('hidden');
+
+                } catch (e) {
+                    this.notify('Chyba analýzy', 'error');
+                } finally {
+                    btn.innerHTML = origHtml;
+                    if(window.lucide) lucide.createIcons();
+                }
+            },
+
+            // --- UI ---
+            setFormType(type) {
+                this.formType = type;
+                document.querySelectorAll('.type-btn').forEach(b => {
+                    b.classList.remove('bg-action', 'text-white', 'shadow-md', 'border-action');
+                    b.classList.add('text-action/50', 'hover:bg-gray-900/30', 'border-transparent');
+                });
+                
+                const active = document.getElementById(`btnType-${type}`);
+                active.classList.remove('text-action/50', 'hover:bg-gray-900/30', 'border-transparent');
+                active.classList.add('bg-action', 'text-white', 'shadow-md', 'border-action');
+                
+                const isWork = type === 'work';
+                document.getElementById('sectionWork').classList.toggle('hidden', !isWork);
+                document.getElementById('sectionOther').classList.toggle('hidden', isWork);
+                if (!isWork) document.getElementById('labelCustomDuration').textContent = type === 'vacation' ? 'Dovolená (hod)' : 'Lékař (hod)';
+                this.updatePreview();
+            },
+
+            toggleSplitShift() {
+                const isSplit = document.getElementById('inpSplit').checked;
+                document.getElementById('sectionSplit').classList.toggle('hidden', !isSplit);
+                document.getElementById('labelShift1').textContent = isSplit ? "1. Část" : "Pracovní doba";
+                this.updatePreview();
+            },
+
+            toggleMultiDay() {
+                const isMulti = document.getElementById('inpMultiDay').checked;
+                document.getElementById('sectionMultiDay').classList.toggle('hidden', !isMulti);
+                document.getElementById('labelDate').textContent = isMulti ? "Datum od" : "Datum";
+            },
+
+            toggleSmartInput() {
+                this.smartInputOpen = !this.smartInputOpen;
+                document.getElementById('smartInputContent').classList.toggle('hidden', !this.smartInputOpen);
+                document.getElementById('smartInputToggleBtn').textContent = this.smartInputOpen ? "Zavřít" : "Otevřít";
+            },
+
+            // --- Bulk Actions ---
+            toggleSelect(id) {
+                if (this.selectedIds.has(id)) this.selectedIds.delete(id);
+                else this.selectedIds.add(id);
+                this.updateBulkUI();
+            },
+
+            toggleSelectAll() {
+                const year = this.viewDate.getFullYear();
+                const month = this.viewDate.getMonth();
+                const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+                const currentRecords = this.records.filter(r => r.date.startsWith(prefix));
+                
+                if (this.selectedIds.size === currentRecords.length) {
+                    this.selectedIds.clear(); // Deselect all
+                } else {
+                    currentRecords.forEach(r => this.selectedIds.add(r.id));
+                }
+                this.updateBulkUI();
+            },
+
+            updateBulkUI() {
+                const btn = document.getElementById('btnBulkDelete');
+                const count = document.getElementById('bulkCount');
+                const selectAll = document.getElementById('selectAll');
+                
+                if (this.selectedIds.size > 0) {
+                    btn.classList.remove('hidden');
+                    count.textContent = this.selectedIds.size;
+                } else {
+                    btn.classList.add('hidden');
+                }
+                
+                // Překreslit checkboxy
+                document.querySelectorAll('.row-checkbox').forEach(cb => {
+                    const id = parseFloat(cb.dataset.id);
+                    cb.checked = this.selectedIds.has(id);
+                });
+            },
+
+            askBulkDelete() {
+                this.deleteId = 'bulk';
+                document.getElementById('deleteMsg').textContent = `Smazat ${this.selectedIds.size} vybraných záznamů?`;
+                document.getElementById('deleteModal').classList.remove('hidden');
+            },
+
+            // --- Calc ---
+            getFormData() {
+                return {
+                    date: document.getElementById('inpDate').value,
+                    dateEnd: document.getElementById('inpDateEnd').value,
+                    isMultiDay: document.getElementById('inpMultiDay').checked,
+                    skipWeekends: document.getElementById('inpSkipWeekends').checked,
+                    type: this.formType,
+                    isSplitShift: document.getElementById('inpSplit').checked,
+                    arrival: document.getElementById('inpArrival').value,
+                    departure: document.getElementById('inpDeparture').value,
+                    arrival2: document.getElementById('inpArrival2').value,
+                    departure2: document.getElementById('inpDeparture2').value,
+                    breakTime: document.getElementById('inpBreak').value,
+                    customDuration: document.getElementById('inpCustomDuration').value
+                };
+            },
+
+            calculateMinutes(data) {
+                if (data.type !== 'work') return parseFloat(data.customDuration || 0) * 60;
+                let total = this.getDuration(data.arrival, data.departure);
+                if (data.isSplitShift) total += this.getDuration(data.arrival2, data.departure2);
+                total -= parseInt(data.breakTime || 0);
+                return total > 0 ? total : 0;
+            },
+
+            getDuration(start, end) {
+                if (!start || !end) return 0;
+                const [h1, m1] = start.split(':').map(Number);
+                const [h2, m2] = end.split(':').map(Number);
+                return ((h2 * 60 + m2) - (h1 * 60 + m1));
+            },
+
+            updatePreview() {
+                const mins = this.calculateMinutes(this.getFormData());
+                document.getElementById('previewHours').textContent = this.formatMinutes(mins);
+            },
+
+            handleSubmit(e) {
+                e.preventDefault();
+                const data = this.getFormData();
+                const mins = this.calculateMinutes(data);
+                
+                if (!data.date) return this.notify('Chybí datum', 'error');
+                if (mins <= 0) return this.notify('Neplatný čas', 'error');
+
+                if (this.editingId) {
+                    // Editace - přímo uložit
+                    this.records = this.records.map(r => r.id === this.editingId ? {...r, ...data, workedMinutes: mins} : r);
+                    this.notify('Upraveno', 'success');
+                    this.save();
+                    this.resetForm();
+                } else {
+                    // Nový - kontrola duplicity
+                    this.pendingData = { data, mins };
+                    
+                    if (data.isMultiDay && data.dateEnd) {
+                        // Hromadné zadání - zjednodušená logika: přeskočí duplicity automaticky
+                        this.processMultiDayAdd();
+                    } else {
+                        // Jeden den - zkontroluj duplicitu
+                        const existing = this.records.find(r => r.date === data.date);
+                        if (existing) {
+                            document.getElementById('duplicateModal').classList.remove('hidden');
+                        } else {
+                            this.records.push({ id: Date.now(), ...data, workedMinutes: mins });
+                            this.notify('Uloženo', 'success');
+                            this.save();
+                            this.resetForm();
+                        }
+                    }
+                }
+            },
+
+            processMultiDayAdd() {
+                const { data, mins } = this.pendingData;
+                let curr = new Date(data.date);
+                let end = new Date(data.dateEnd);
+                if (curr > end) { this.notify('Datum DO je menší než OD', 'error'); return; }
+                
+                let added = 0;
+                let skipped = 0;
+
+                while (curr <= end) {
+                    const dateStr = curr.toISOString().split('T')[0];
+                    const day = curr.getDay();
+                    const isWeekend = (day === 0 || day === 6);
+                    
+                    if (!data.skipWeekends || !isWeekend) {
+                        // Check duplicita
+                        if (this.records.some(r => r.date === dateStr)) {
+                            skipped++;
+                        } else {
+                            this.records.push({
+                                id: Date.now() + Math.random(),
+                                ...data,
+                                date: dateStr,
+                                workedMinutes: mins
+                            });
+                            added++;
+                        }
+                    }
+                    curr.setDate(curr.getDate() + 1);
+                }
+                
+                if (added > 0) {
+                    this.records.sort((a,b) => new Date(b.date) - new Date(a.date));
+                    this.save();
+                    this.resetForm();
+                    this.notify(`Uloženo ${added}, přeskočeno ${skipped}`, 'success');
+                } else if (skipped > 0) {
+                    this.notify(`Všechny dny (${skipped}) již existují`, 'error');
+                } else {
+                    this.notify('Žádné dny k uložení', 'error');
+                }
+            },
+
+            confirmOverwrite() {
+                const { data, mins } = this.pendingData;
+                // Odstranit starý
+                this.records = this.records.filter(r => r.date !== data.date);
+                // Přidat nový
+                this.records.push({ id: Date.now(), ...data, workedMinutes: mins });
+                this.records.sort((a,b) => new Date(b.date) - new Date(a.date));
+                
+                this.save();
+                this.resetForm();
+                this.closeDuplicateModal();
+                this.notify('Přepsáno', 'success');
+            },
+
+            closeDuplicateModal() {
+                document.getElementById('duplicateModal').classList.add('hidden');
+                this.pendingData = null;
+            },
+
+            resetForm() {
+                this.editingId = null;
+                document.getElementById('attendanceForm').reset();
+                document.getElementById('inpDate').valueAsDate = new Date();
+                this.setFormType('work');
+                document.getElementById('inpSplit').checked = false;
+                this.toggleSplitShift();
+                document.getElementById('inpMultiDay').checked = false;
+                this.toggleMultiDay();
+                document.getElementById('multiDayToggleContainer').classList.remove('hidden');
+                document.getElementById('formTitle').innerHTML = '<i data-lucide="plus-circle" class="w-5 h-5 text-action"></i> Nový záznam';
+                document.getElementById('btnSubmit').innerHTML = '<i data-lucide="plus" class="w-6 h-6"></i> Uložit';
+                document.getElementById('btnCancelEdit').classList.add('hidden');
+                this.updatePreview();
+                if(window.lucide) lucide.createIcons();
+            },
+
+            editRecord(id) {
+                const r = this.records.find(r => r.id === id);
+                if(!r) return;
+                this.editingId = id;
+                document.getElementById('inpDate').value = r.date;
+                this.setFormType(r.type);
+                document.getElementById('inpMultiDay').checked = false;
+                this.toggleMultiDay();
+                document.getElementById('multiDayToggleContainer').classList.add('hidden');
+
+                if (r.type === 'work') {
+                    document.getElementById('inpArrival').value = r.arrival;
+                    document.getElementById('inpDeparture').value = r.departure;
+                    document.getElementById('inpBreak').value = r.breakTime;
+                    const isSplit = r.isSplitShift || false;
+                    document.getElementById('inpSplit').checked = isSplit;
+                    this.toggleSplitShift();
+                    if(r.isSplitShift) {
+                        document.getElementById('inpArrival2').value = r.arrival2;
+                        document.getElementById('inpDeparture2').value = r.departure2;
+                    }
+                } else {
+                    document.getElementById('inpCustomDuration').value = r.customDuration;
+                }
+                
+                document.getElementById('formTitle').innerHTML = '<i data-lucide="pencil" class="w-5 h-5 text-orange-400"></i> Upravit';
+                document.getElementById('btnSubmit').innerHTML = '<i data-lucide="save" class="w-6 h-6"></i> Uložit';
+                document.getElementById('btnCancelEdit').classList.remove('hidden');
+                window.scrollTo({top:0, behavior:'smooth'});
+                this.updatePreview();
+                if(window.lucide) lucide.createIcons();
+            },
+
+            askDelete(id) {
+                this.deleteId = id;
+                document.getElementById('deleteMsg').textContent = "Tato akce je nevratná.";
+                document.getElementById('deleteModal').classList.remove('hidden');
+            },
+            closeDeleteModal() {
+                this.deleteId = null;
+                document.getElementById('deleteModal').classList.add('hidden');
+            },
+            confirmDelete() {
+                if (this.deleteId === 'bulk') {
+                    this.records = this.records.filter(r => !this.selectedIds.has(r.id));
+                    this.selectedIds.clear();
+                    this.updateBulkUI();
+                    this.notify('Záznamy smazány', 'success');
+                } else if (this.deleteId) {
+                    this.records = this.records.filter(r => r.id !== this.deleteId);
+                    if(this.editingId === this.deleteId) this.resetForm();
+                    this.notify('Smazáno', 'success');
+                }
+                this.save();
+                this.closeDeleteModal();
+            },
+
+            changeMonth(d) {
+                this.viewDate.setMonth(this.viewDate.getMonth() + d);
+                this.selectedIds.clear(); // Clear selection on month change
+                this.render();
+            },
+
+            // --- Render Helpers ---
+            renderHeader() {
+                const s = this.viewDate.toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' });
+                document.getElementById('currentMonthLabel').textContent = s.charAt(0).toUpperCase() + s.slice(1);
+            },
+
+            renderTable() {
+                const year = this.viewDate.getFullYear();
+                const month = this.viewDate.getMonth();
+                const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+                const filtered = this.records.filter(r => r.date.startsWith(prefix));
+                filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+                document.getElementById('recordsCount').textContent = filtered.length;
+                const tbody = document.getElementById('recordsTableBody');
+                tbody.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    document.getElementById('emptyState').classList.remove('hidden');
+                    return;
+                }
+                document.getElementById('emptyState').classList.add('hidden');
+
+                filtered.forEach(r => {
+                    const dateFmt = new Date(r.date).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', weekday: 'short' });
+                    const hours = this.formatMinutes(r.workedMinutes);
+                    let info = '';
+                    if(r.type === 'work') {
+                        info = `<span class="text-white">${r.arrival}-${r.departure}</span>`;
+                        if(r.isSplitShift) info += `<br><span class="text-action/50 text-xs">${r.arrival2}-${r.departure2}</span>`;
+                    } else if(r.type === 'vacation') info = '<span class="text-orange-400"><i data-lucide="palmtree" class="w-3 h-3 inline"></i> Dovolená</span>';
+                    else info = '<span class="text-purple-400"><i data-lucide="stethoscope" class="w-3 h-3 inline"></i> Lékař</span>';
+
+                    const isSelected = this.selectedIds.has(r.id);
+
+                    const row = document.createElement('tr');
+                    row.className = `border-b border-action/10 ${isSelected ? 'bg-action/10' : ''}`;
+                    row.innerHTML = `
+                        <td class="p-3 border-b border-action/30 text-center">
+                            <input type="checkbox" class="row-checkbox accent-action bg-gray-800 border-gray-600 rounded" 
+                                data-id="${r.id}" ${isSelected ? 'checked' : ''} onchange="window.app.toggleSelect(${r.id})">
+                        </td>
+                        <td class="p-3 text-action/70 font-medium whitespace-nowrap">${dateFmt}</td>
+                        <td class="p-3">${info}</td>
+                        <td class="p-3 text-center text-action/50">${r.type==='work'?r.breakTime:'-'}</td>
+                        <td class="p-3 text-right font-bold text-action">${hours}</td>
+                        <td class="p-3 text-center">
+                            <div class="flex justify-center gap-2">
+                                <button onclick="window.app.editRecord(${r.id})" class="text-action/50 hover:text-white"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                                <button onclick="window.app.askDelete(${r.id})" class="text-action/50 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            },
+
+            renderStats() {
+                const year = this.viewDate.getFullYear();
+                const month = this.viewDate.getMonth();
+                const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+                const recs = this.records.filter(r => r.date.startsWith(prefix));
+                
+                let w=0, v=0, doc=0, breaks=0;
+                let totalGrossCredited = 0; // Pro výpočet "fondu s pauzou"
+
+                recs.forEach(r => {
+                    if(r.type==='work') { 
+                        w += r.workedMinutes; 
+                        const b = parseInt(r.breakTime||0);
+                        breaks += b;
+                        totalGrossCredited += (r.workedMinutes + b); // Práce + pauza
+                    }
+                    else if(r.type==='vacation') {
+                        v += r.workedMinutes;
+                        // Pokud je dovolená celý den (8h = 480m), započítáme do hrubého fondu 8.5h (510m)
+                        // Jinak uživatelům "chybí" 30 min za každý den dovolené.
+                        const extra = r.workedMinutes >= 480 ? 30 : 0;
+                        totalGrossCredited += (r.workedMinutes + extra);
+                    }
+                    else {
+                        doc += r.workedMinutes;
+                        // Stejná logika pro lékaře
+                        const extra = r.workedMinutes >= 480 ? 30 : 0;
+                        totalGrossCredited += (r.workedMinutes + extra);
+                    }
+                });
+
+                const daysInMonth = new Date(year, month+1, 0).getDate();
+                let workDays = 0;
+                const hol = ['01-01','05-01','05-08','07-05','07-06','09-28','10-28','11-17','12-24','12-25','12-26'];
+                for(let i=1; i<=daysInMonth; i++) {
+                    const d = new Date(year, month, i);
+                    const s = `${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+                    if(d.getDay()!==0 && d.getDay()!==6 && !hol.includes(s)) workDays++;
+                }
+
+                const fundNet = workDays * 8 * 60; // 8h
+                const fundGross = workDays * (8*60 + 30); // 8.5h
+                
+                const totalNet = w + v + doc;
+                const diffNet = fundNet - totalNet;
+                const diffGross = fundGross - totalGrossCredited;
+
+                // Dovolená rok
+                const vacYear = this.records.filter(r => r.date.startsWith(`${year}-`) && r.type === 'vacation')
+                                          .reduce((acc, r) => acc + r.workedMinutes, 0);
+                const vacTotal = 200 * 60;
+                const vacLeft = vacTotal - vacYear;
+
+                const card = (t, v, s) => `<div class="bg-gray-900/40 p-2 rounded-xl border border-action/30"><div class="text-[10px] uppercase font-bold text-action mb-1">${t}</div><div class="text-lg font-bold text-white">${v}</div>${s?`<div class="text-xs text-action/50">${s}</div>`:''}</div>`;
+                const fmt = this.formatMinutes;
+                const fmtD = m => (m/480).toFixed(1)+'d';
+
+                // Výpis Chybí/Hotovo pro hrubý fond
+                let grossStatus = '';
+                if(diffGross > 0) grossStatus = `Chybí: ${fmt(diffGross)}`;
+                else grossStatus = 'Splněno';
+
+                document.getElementById('statsContainer').innerHTML = `
+                    ${card('Dny', workDays, 'Fond čistý: '+fmt(fundNet))}
+                    ${card('Práce (Čistá)', fmt(totalNet), fmt(totalNet+breaks)+' v práci')}
+                    ${card('Bilance (Čistá)', (diffNet>0?'-':'+')+fmt(Math.abs(diffNet)), diffNet>0?'Chybí':'Přesčas')}
+                    
+                    ${card('Fond + Pauza', fmt(fundGross), grossStatus)}
+                    
+                    ${card('Lékař', fmt(doc), '')}
+                    ${card('Dov. Zbývá', fmtD(vacLeft), 'Zbývá hod: '+(vacLeft/60).toFixed(1))}
+                    ${card('Dov. Čerpáno', fmtD(vacYear), fmt(vacYear))}
+                `;
+            },
+
+            formatMinutes(m) {
+                return `${Math.floor(Math.abs(m)/60)}h ${Math.round(Math.abs(m)%60)}m`;
+            },
+
+            notify(text, type='success') {
+                const el = document.getElementById('notification');
+                document.getElementById('notifMessage').textContent = text;
+                el.className = `fixed top-4 left-4 right-4 p-3 rounded-xl shadow-2xl flex items-center justify-center gap-3 transition-all duration-300 transform z-50 border font-medium ${type==='error'?'bg-red-900 border-red-500 text-white':'bg-gray-900 border-action text-action'}`;
+                el.classList.remove('translate-y-[-150%]');
+                setTimeout(() => el.classList.add('translate-y-[-150%]'), 3000);
+            }
+        };
+        
+        window.onload = () => window.app.init();
+    </script>
+</body>
+</html>
